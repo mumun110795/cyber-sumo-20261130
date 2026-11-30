@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CYBER SUMO: NEON RING</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #04050d; }
+  body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #dfe9ff; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #vignette { position: fixed; inset: 0; pointer-events: none; z-index: 3;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(2,3,10,0.55) 100%); }
+  #flash { position: fixed; inset: 0; pointer-events: none; z-index: 8; opacity: 0; background: #ffe98a; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; opacity: 0; transition: opacity 0.3s; }
+  #hud.on { opacity: 1; }
+  .panel { position: absolute; top: 14px; width: 300px; padding: 10px 16px 12px;
+    background: rgba(5, 9, 22, 0.72); border: 1px solid; border-radius: 10px; }
+  #p1panel { left: 16px; border-color: rgba(25,240,255,0.55); box-shadow: 0 0 18px rgba(25,240,255,0.25), inset 0 0 24px rgba(25,240,255,0.06); }
+  #p2panel { right: 16px; border-color: rgba(255,61,240,0.55); box-shadow: 0 0 18px rgba(255,61,240,0.25), inset 0 0 24px rgba(255,61,240,0.06); text-align: right; }
+  .pname { font-size: 13px; font-weight: 700; letter-spacing: 0.22em; opacity: 0.9; }
+  #p1panel .pname { color: #19f0ff; }
+  #p2panel .pname { color: #ff3df0; }
+  .pct { font-family: "Arial Black", "Segoe UI", sans-serif; font-size: 44px; line-height: 1.05; }
+  #p1pct { color: #aef7ff; text-shadow: 0 0 14px rgba(25,240,255,0.9), 0 0 34px rgba(25,240,255,0.45); }
+  #p2pct { color: #ffc7fb; text-shadow: 0 0 14px rgba(255,61,240,0.9), 0 0 34px rgba(255,61,240,0.45); }
+  .pct.pulse { animation: pctPulse 0.28s ease-out; }
+  @keyframes pctPulse { 0% { transform: scale(1.22); } 100% { transform: scale(1); } }
+  .barwrap { height: 7px; border-radius: 4px; background: rgba(255,255,255,0.1); overflow: hidden; margin: 4px 0 7px; }
+  .bar { height: 100%; width: 0%; border-radius: 4px; transition: width 0.18s ease-out; }
+  #p1bar { background: linear-gradient(90deg, #0e7f96, #19f0ff); box-shadow: 0 0 10px rgba(25,240,255,0.8); }
+  #p2bar { background: linear-gradient(90deg, #ff3df0, #96177f); box-shadow: 0 0 10px rgba(255,61,240,0.8); float: right; }
+  .classline { font-size: 12px; letter-spacing: 0.18em; opacity: 0.85; font-weight: 600; }
+  .dots { margin-top: 7px; display: flex; gap: 7px; }
+  #p2panel .dots { justify-content: flex-end; }
+  .dot { width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35); background: transparent; }
+  #p1panel .dot.won { background: #19f0ff; border-color: #19f0ff; box-shadow: 0 0 10px rgba(25,240,255,0.95); }
+  #p2panel .dot.won { background: #ff3df0; border-color: #ff3df0; box-shadow: 0 0 10px rgba(255,61,240,0.95); }
+  #centerhud { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); text-align: center;
+    padding: 8px 22px; background: rgba(5,9,22,0.66); border: 1px solid rgba(160,190,255,0.3); border-radius: 10px; }
+  #roundLabel { font-size: 12px; letter-spacing: 0.3em; font-weight: 700; color: #bcd2ff; }
+  #timer { font-family: "Arial Black", "Segoe UI", sans-serif; font-size: 26px; color: #fff; text-shadow: 0 0 12px rgba(160,190,255,0.7); }
+  #legend { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+    font-size: 12.5px; letter-spacing: 0.08em; color: rgba(210,228,255,0.62);
+    background: rgba(5,9,22,0.5); padding: 5px 14px; border-radius: 8px; }
+  #legend b { color: rgba(230,242,255,0.9); font-weight: 700; }
+
+  /* ---------- banners & callouts ---------- */
+  #banner { position: fixed; left: 0; right: 0; top: 30%; z-index: 6; text-align: center; pointer-events: none; opacity: 0; }
+  #banner.show { opacity: 1; }
+  #bannerMain { font-family: "Arial Black", "Segoe UI", sans-serif; font-size: 74px; letter-spacing: 0.06em; color: #fff;
+    text-shadow: 0 0 18px rgba(25,240,255,0.8), 0 0 55px rgba(255,61,240,0.55), 0 4px 0 rgba(0,0,0,0.35); }
+  #banner.show #bannerMain { animation: bannerIn 0.32s cubic-bezier(0.2, 1.6, 0.4, 1); }
+  @keyframes bannerIn { 0% { transform: scale(2.1); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  #bannerSub { font-size: 21px; font-weight: 700; letter-spacing: 0.34em; color: #cfe4ff; margin-top: 2px;
+    text-shadow: 0 0 12px rgba(120,180,255,0.8); }
+  #callout { position: fixed; left: 0; right: 0; top: 21%; z-index: 6; text-align: center; pointer-events: none;
+    font-family: "Arial Black", "Segoe UI", sans-serif; font-size: 34px; letter-spacing: 0.08em; color: #ffd94a;
+    text-shadow: 0 0 16px rgba(255,217,74,0.95), 0 0 44px rgba(255,160,40,0.6); opacity: 0; }
+  #callout.show { animation: calloutIn 0.9s ease-out; }
+  @keyframes calloutIn { 0% { opacity: 0; transform: scale(1.7); } 18% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
+
+  /* ---------- select overlay ---------- */
+  #select { position: fixed; inset: 0; z-index: 7; display: flex; flex-direction: column; align-items: center;
+    background: rgba(3, 5, 14, 0.34); padding-top: 26px; box-sizing: border-box; }
+  #select.hidden, #report.hidden { display: none; }
+  .gameTitle { font-family: "Arial Black", "Segoe UI", sans-serif; font-size: 64px; letter-spacing: 0.05em; line-height: 0.95;
+    color: #eafcff; text-shadow: 0 0 16px rgba(25,240,255,0.95), 0 0 60px rgba(25,240,255,0.5), 4px 4px 0 rgba(255,61,240,0.55); }
+  .gameSub { font-size: 25px; font-weight: 800; letter-spacing: 0.62em; margin: 2px 0 14px 10px; color: #ff9df7;
+    text-shadow: 0 0 14px rgba(255,61,240,0.95), 0 0 44px rgba(255,61,240,0.5); }
+  .moderow { display: flex; gap: 14px; margin-bottom: 16px; }
+  .modebtn { pointer-events: auto; cursor: pointer; font: 700 16px "Segoe UI", sans-serif; letter-spacing: 0.14em;
+    color: #cfe4ff; background: rgba(10,16,34,0.85); border: 1px solid rgba(150,190,255,0.4); border-radius: 9px; padding: 10px 22px; }
+  .modebtn.sel { color: #06121a; background: #19f0ff; border-color: #19f0ff; box-shadow: 0 0 20px rgba(25,240,255,0.65); }
+  .modebtn.sel.ai { background: #ff3df0; border-color: #ff3df0; box-shadow: 0 0 20px rgba(255,61,240,0.65); }
+  .selectGrid { display: flex; gap: 20px; }
+  .playerCol { width: 376px; background: rgba(5,9,22,0.78); border-radius: 12px; padding: 12px 14px 13px; border: 1px solid; }
+  .playerCol.c0 { border-color: rgba(25,240,255,0.5); box-shadow: 0 0 22px rgba(25,240,255,0.16); }
+  .playerCol.c1 { border-color: rgba(255,61,240,0.5); box-shadow: 0 0 22px rgba(255,61,240,0.16); }
+  .colHead { font-weight: 800; letter-spacing: 0.2em; font-size: 15px; margin-bottom: 10px; display: flex; justify-content: space-between; }
+  .c0 .colHead { color: #19f0ff; }
+  .c1 .colHead { color: #ff3df0; }
+  .lockState { font-size: 12px; letter-spacing: 0.12em; color: #ffd94a; }
+  .card { pointer-events: auto; cursor: pointer; border: 1px solid rgba(160,190,255,0.28); border-radius: 9px;
+    padding: 8px 12px 9px; margin-bottom: 9px; background: rgba(12,18,38,0.85); transition: transform 0.08s; }
+  .card:last-child { margin-bottom: 2px; }
+  .card .cname { font-family: "Arial Black", "Segoe UI", sans-serif; font-size: 19px; letter-spacing: 0.05em; color: #eef6ff; display: inline-block; }
+  .card .ctag { font-size: 11.5px; font-weight: 800; letter-spacing: 0.24em; margin-left: 9px; color: #9fd8ff; }
+  .card .cblurb { font-size: 12px; color: rgba(215,232,255,0.78); margin: 2px 0 6px; line-height: 1.35; }
+  .card .bars { display: flex; gap: 14px; font-size: 10.5px; letter-spacing: 0.1em; color: rgba(200,220,255,0.75); }
+  .card .barTrack { display: inline-block; width: 64px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.13); vertical-align: middle; margin-left: 5px; overflow: hidden; }
+  .card .barFill { height: 100%; border-radius: 3px; }
+  .c0 .barFill { background: #19f0ff; }
+  .c1 .barFill { background: #ff3df0; }
+  .playerCol .card.sel { border-color: #fff; transform: scale(1.02); }
+  .c0 .card.sel { box-shadow: 0 0 16px rgba(25,240,255,0.55); }
+  .c1 .card.sel { box-shadow: 0 0 16px rgba(255,61,240,0.55); }
+  .card.locked { border-color: #ffd94a; box-shadow: 0 0 16px rgba(255,217,74,0.5); }
+  .lockhint { font-size: 12px; letter-spacing: 0.1em; color: rgba(205,226,255,0.66); text-align: center; margin-top: 9px; }
+  #fightPrompt { margin-top: 15px; font-family: "Arial Black", "Segoe UI", sans-serif; font-size: 23px; letter-spacing: 0.14em;
+    color: #ffd94a; text-shadow: 0 0 16px rgba(255,217,74,0.8); animation: promptBlink 0.9s infinite alternate; }
+  #fightPrompt.hidden { visibility: hidden; }
+  @keyframes promptBlink { from { opacity: 0.55; } to { opacity: 1; } }
+  .selectFooter { margin-top: 9px; font-size: 12.5px; letter-spacing: 0.08em; color: rgba(205,226,255,0.6); }
+
+  /* ---------- match report ---------- */
+  #report { position: fixed; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  body.shot-ringout #report { justify-content: flex-start; padding-left: 34px; }
+  .reportCard { width: 372px; background: rgba(5,9,22,0.9); border: 1px solid rgba(255,217,74,0.65); border-radius: 14px;
+    padding: 20px 26px 17px; box-shadow: 0 0 34px rgba(255,217,74,0.28); }
+  .reportCard h2 { margin: 0 0 2px; font-size: 14px; letter-spacing: 0.34em; color: #ffd94a; font-weight: 800; }
+  #reportWinner { font-family: "Arial Black", "Segoe UI", sans-serif; font-size: 27px; line-height: 1.15; color: #fff; margin-bottom: 12px; }
+  .repRow { display: flex; justify-content: space-between; font-size: 15.5px; padding: 5.5px 0; border-top: 1px solid rgba(160,190,255,0.16); }
+  .repRow span:first-child { color: rgba(205,226,255,0.75); letter-spacing: 0.06em; }
+  .repRow span:last-child { font-weight: 800; color: #fff; }
+  .reportHint { margin-top: 13px; text-align: center; font-size: 13px; letter-spacing: 0.16em; color: #ffd94a; font-weight: 700; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="vignette"></div>
+<div id="flash"></div>
+
+<div id="hud">
+  <div class="panel" id="p1panel">
+    <div class="pname">P1 · CYAN</div>
+    <div class="pct" id="p1pct">0%</div>
+    <div class="barwrap"><div class="bar" id="p1bar"></div></div>
+    <div class="classline" id="p1class">VORTEX — BALANCED</div>
+    <div class="dots" id="p1dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </div>
+  <div class="panel" id="p2panel">
+    <div class="pname">P2 · MAGENTA</div>
+    <div class="pct" id="p2pct">0%</div>
+    <div class="barwrap"><div class="bar" id="p2bar"></div></div>
+    <div class="classline" id="p2class">VORTEX — BALANCED</div>
+    <div class="dots" id="p2dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </div>
+  <div id="centerhud">
+    <div id="roundLabel">ROUND 1</div>
+    <div id="timer">0:00</div>
+  </div>
+  <div id="legend"><b>P1</b> WASD move · <b>F</b> Dash Jab · <b>G</b> Heavy Slam · <b>H</b> Parry &nbsp;—&nbsp; <b>P2</b> Arrows move · <b>K</b> Jab · <b>L</b> Slam · <b>M</b> Parry</div>
+</div>
+
+<div id="banner"><div id="bannerMain"></div><div id="bannerSub"></div></div>
+<div id="callout"></div>
+
+<div id="select">
+  <div class="gameTitle">CYBER SUMO</div>
+  <div class="gameSub">NEON RING</div>
+  <div class="moderow">
+    <button class="modebtn sel" id="mode2p">2 PLAYERS (LOCAL)</button>
+    <button class="modebtn" id="modeai">1P VS AI BOT</button>
+  </div>
+  <div class="selectGrid">
+    <div class="playerCol c0" id="col0">
+      <div class="colHead"><span id="colHead0">PLAYER 1 — CYAN</span><span class="lockState" id="lock0"></span></div>
+      <div class="cards" id="cards0"></div>
+      <div class="lockhint">A / D choose · F lock in</div>
+    </div>
+    <div class="playerCol c1" id="col1">
+      <div class="colHead"><span id="colHead1">PLAYER 2 — MAGENTA</span><span class="lockState" id="lock1"></span></div>
+      <div class="cards" id="cards1"></div>
+      <div class="lockhint" id="lockhint1">&larr; / &rarr; choose · K lock in</div>
+    </div>
+  </div>
+  <div id="fightPrompt" class="hidden">ENTER — FIGHT!</div>
+  <div class="selectFooter">1 / 2 or TAB: switch mode · Ring the other fighter out — first to 3 rounds takes the match</div>
+</div>
+
+<div id="report" class="hidden">
+  <div class="reportCard">
+    <h2>MATCH REPORT</h2>
+    <div id="reportWinner">CYAN WINS</div>
+    <div class="repRow"><span>Rounds</span><span id="repRounds">3 — 1</span></div>
+    <div class="repRow"><span>Total hits</span><span id="repHits">0 · 0</span></div>
+    <div class="repRow"><span>Max Overheat</span><span id="repHeat">0% · 0%</span></div>
+    <div class="repRow"><span>Ring-outs scored</span><span id="repRingOuts">0 · 0</span></div>
+    <div class="repRow"><span>Match time</span><span id="repTime">0:00</span></div>
+    <div class="reportHint">ENTER: REMATCH &nbsp;·&nbsp; ESC: SELECT</div>
+  </div>
+</div>
+
+<script src="./vendor/three.min.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
